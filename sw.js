@@ -1,5 +1,5 @@
 // npm run web이 만든 파일. 직접 고치지 않는다.
-const CACHE = 'jelly-stack-2de218e4dbf9';
+const CACHE = 'jelly-stack-3b6d8aef4166';
 const FILES = ["./","app.css","fonts/GothicA1-Bold.ttf","fonts/GothicA1-Medium.ttf","fonts/Jua-Regular.ttf","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","index.html","js/app.js","js/core/data.js","js/core/dates.js","js/core/routines.js","js/core/stats.js","js/data/flavors.js","js/data/icons.js","js/data/themes.js","js/platform.js","js/screens/calendar.js","js/screens/edit.js","js/screens/guide.js","js/screens/home.js","js/screens/manage.js","js/screens/theme.js","js/screens/trend.js","js/store/indexeddb.js","js/store/memory.js","js/store/sqlite.js","js/store/store.js","js/ui/dom.js","js/ui/jelly.js","js/ui/sound.js","js/vendor/capacitor.js","manifest.webmanifest"];
 
 self.addEventListener('install', e => {

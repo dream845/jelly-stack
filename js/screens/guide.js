@@ -1,11 +1,16 @@
 // 처음 열 때의 안내: 반가워요 → (휴대폰 브라우저면) 홈 화면에 추가 → 루틴 고르기 → 하루가 바뀌는 시각
 import { planOn, planText } from '../core/routines.js';
-import { ios, otherBrowser, canInstall, installReady, install } from '../platform.js';
+import { native, ios, otherBrowser, installed, canInstall, installReady, install } from '../platform.js';
 import { pickBackup } from './manage.js';
 import { esc } from '../ui/dom.js';
 import { icon, routineIcon, ringSvg, ringColors, line, HONEY } from '../ui/jelly.js';
 
 let steps = [], at = 0;
+// 안내 중간에 홈 화면에 추가하고 아이콘으로 다시 열면 이어서 보여주려고, 어디까지 봤는지 적어 둔다.
+// 안드로이드는 브라우저와 설치한 앱이 이 기록을 함께 쓰고, 아이폰은 따로 쓴다.
+const SEEN = 'jelly-stack-guide';
+const seen = () => { try { return localStorage.getItem(SEEN); } catch { return null; } };
+const remember = step => { try { step ? localStorage.setItem(SEEN, step) : localStorage.removeItem(SEEN); } catch { /* 적지 못하면 처음부터 보여줄 뿐이다 */ } };
 const first = app => !app.store.data.settings.guided;
 const share = '<svg aria-label="공유" role="img" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-4px"><path d="M8 9H6.5A1.5 1.5 0 0 0 5 10.5v9A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 17.5 9H16M12 3v12M8.5 6.5 12 3l3.5 3.5"/></svg>';
 const dots = '<b style="letter-spacing:1px">⋮</b>';
@@ -20,6 +25,11 @@ ${pick.map((r, i) => { const w = 240 - i * 14, c = ringColors(r); return `<div c
 }
 
 const VIEWS = {
+  added: app => `${hero(app.store)}
+<h1>${ios ? '홈 화면에서 열었어요' : '홈 화면에 잘 추가됐어요'}</h1>
+<p class="sub">이어서 쓸 루틴과 하루가 바뀌는 시각만 정하면 끝이에요.</p>
+${ios ? note('앞으로는 이 아이콘으로 열어서 쓰세요. 사파리에서 쌓은 기록이 있다면, 사파리에서 <b>관리 → 백업 파일 저장</b>을 한 뒤 아래 <b>백업 파일로 시작하기</b>로 가져올 수 있어요.') : ''}`,
+
   hello: app => `${hero(app.store)}
 <h1>젤리스택에 오신 걸 환영해요</h1>
 <ul class="points">
@@ -61,6 +71,7 @@ ${note('<b>가끔 백업해 두세요.</b> 기록은 이 기기에만 있어서,
 function finish(app) {
   if (!first(app)) return app.go('manage', true);
   app.store.set({ guided: true });
+  remember(null);
   app.go('home', true);
   app.toast('첫 젤리를 쌓아보세요');
 }
@@ -68,18 +79,24 @@ function finish(app) {
 export const guide = {
   nav: null,
   enter(app) {
-    steps = app.route.arg === 'home' ? ['home'] : ['hello', ...(canInstall() ? ['home'] : []), 'pick', 'rhythm'];
     at = 0;
+    if (app.route.arg === 'home') { steps = ['home']; return; }
+    const was = first(app) ? seen() : null;
+    // 홈 화면 아이콘으로 처음 열었으면 인사부터 하고 루틴 고르기로 넘어간다
+    if (installed() && !native && (ios || was === 'home' || was === 'pick' || was === 'rhythm')) { steps = ['added', 'pick', 'rhythm']; return; }
+    steps = ['hello', ...(canInstall() ? ['home'] : []), 'pick', 'rhythm'];
+    at = Math.max(0, steps.indexOf(was));
   },
   view(app) {
     const step = steps[at], last = at === steps.length - 1, firstRun = first(app);
+    if (firstRun && step !== 'added') remember(step);
     const label = last ? (firstRun ? '시작하기' : '닫기') : step === 'home' && ios && !otherBrowser ? '사파리에서 계속 쓰기' : '다음';
     return `
 <header class="top back guidebar">${at > 0 || !firstRun ? `<button type="button" class="ib" data-act="prev" aria-label="뒤로">${line.back()}</button>` : '<span class="ib"></span>'}
 <span class="steps" aria-label="${at + 1}/${steps.length}단계">${steps.map((_, i) => `<i${i === at ? ' class="on"' : ''}></i>`).join('')}</span>
 ${firstRun && !last ? '<button type="button" class="textbtn sub" data-act="skip">건너뛰기</button>' : '<span class="ib"></span>'}</header>
 <div class="scroll page guide" data-key="${step}">${VIEWS[step](app)}</div>
-<div class="foot"><button type="button" class="btn main" data-act="next">${label}</button>${step === 'hello' && firstRun ? '<button type="button" class="btn" style="width:100%;margin-top:8px;background:none" data-act="restore">백업 파일로 시작하기</button>' : ''}</div>`;
+<div class="foot"><button type="button" class="btn main" data-act="next">${label}</button>${(step === 'hello' || step === 'added') && firstRun ? '<button type="button" class="btn" style="width:100%;margin-top:8px;background:none" data-act="restore">백업 파일로 시작하기</button>' : ''}</div>`;
   },
   /** 휴대폰의 뒤로 가기. 처음 화면이면 false */
   back(app) {
